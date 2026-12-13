@@ -13,7 +13,7 @@ import { StaleWorkoutPrompt } from '../features/train/StaleWorkoutPrompt';
 import { ReadinessPrompt } from '../features/readiness/ReadinessPrompt';
 import { useWakeLock } from '../features/train/useWakeLock';
 import { useWorkout } from '../features/train/workoutStore';
-import { syncRestAudio, unlockRestAudio } from '../features/train/restAudio';
+import { unlockRestAudio } from '../features/train/restAudio';
 import { startAutoSync } from '../db/autoSync';
 import { ensureLibrary } from '../db/seedLibrary';
 import { fixLatPulldownGrip } from '../db/fixups';
@@ -57,7 +57,7 @@ export function AppShell() {
   // iOS only lets audio play after a tap: unlock on the first one, then resume a rest already running.
   useEffect(() => {
     const unlock = () => {
-      void unlockRestAudio().then(() => syncRestAudio(useWorkout.getState().restEndsAt));
+      void unlockRestAudio();
       window.removeEventListener('click', unlock, true);
       window.removeEventListener('touchend', unlock, true);
     };

@@ -35,3 +35,22 @@ describe('summarizeSets', () => {
     expect(summarizeSets([{ type: 'working', reps: 10, unit: 'lb' }])).toBe('1 × 10');
   });
 });
+
+describe('next workout adjustments', () => {
+  it('overlays typed weight and reps by set index and keeps the rest', async () => {
+    const { adjustKey, applyAdjust } = await import('./nextUp');
+    const drafts = [
+      { type: 'warmup', weight: 95, unit: 'lb' as const, reps: 5 },
+      { type: 'working', weight: 185, unit: 'lb' as const, reps: 5 },
+      { type: 'working', weight: 185, unit: 'lb' as const, reps: 5 },
+    ];
+    const out = applyAdjust(drafts, [null, { weight: 90, unit: 'kg' }, { reps: 3 }]);
+    expect(out[0]).toEqual(drafts[0]);
+    expect(out[1]).toMatchObject({ weight: 90, unit: 'kg', reps: 5 });
+    expect(out[2]).toMatchObject({ weight: 185, unit: 'lb', reps: 3 });
+    expect(applyAdjust(drafts, undefined)).toBe(drafts);
+    expect(adjustKey({ plannedSessionId: 'p' })).toBe('program:p');
+    expect(adjustKey({ routineId: 'r' })).toBe('routine:r');
+    expect(adjustKey({})).toBeUndefined();
+  });
+});

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatClock, isStale, remainingSec } from '../../domain/restTimer';
-import { ringIfSilent, syncRestAudio } from './restAudio';
+import { ringRestBell } from './restAudio';
 import { cancelRestPush, scheduleRestPush } from './restPush';
 import { useWorkout } from './workoutStore';
 
@@ -30,11 +30,6 @@ export function RestTimer() {
     };
   }, [endsAt]);
 
-  // Keep the alarm audio in step with the timer (new rest, ±15 s, skip). It beeps even with the screen locked.
-  useEffect(() => {
-    syncRestAudio(endsAt);
-  }, [endsAt]);
-
   // Lock-screen alert: tell the Worker when the rest ends (start, ±15 s) and cancel it on skip or discard.
   // A rest that ran to its end is left alone: the Worker is sending that push right now.
   const prevEnds = useRef<string | undefined>(undefined);
@@ -50,7 +45,7 @@ export function RestTimer() {
     if (!endsAt || now < Date.parse(endsAt)) return;
     if (!isStale(endsAt, now)) {
       navigator.vibrate?.(BUZZ);
-      if (document.visibilityState === 'visible') ringIfSilent();
+      void ringRestBell(); // only when Forge is on screen; otherwise the lock-screen alert sounds
     }
     void skipRest();
   }, [now, endsAt, skipRest]);

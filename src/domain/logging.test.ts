@@ -54,3 +54,21 @@ describe('inUnit', () => {
     expect(inUnit({ weight: 225, unit: 'lb' as const }, 'kg').weight).toBe(102.06);
   });
 });
+
+describe('workingWeightFollowers', () => {
+  it('spreads the first working weight to the other working sets until one is done', async () => {
+    const { workingWeightFollowers } = await import('./logging');
+    const sets = [
+      { id: 'w1', type: 'warmup' as const },
+      { id: 'a', type: 'working' as const },
+      { id: 'b', type: 'working' as const },
+      { id: 'c', type: 'amrap' as const },
+      { id: 'd', type: 'drop' as const },
+    ];
+    expect(workingWeightFollowers(sets, 'a')).toEqual(['b', 'c']);
+    expect(workingWeightFollowers(sets, 'b')).toEqual([]); // not the first working set
+    expect(workingWeightFollowers(sets, 'w1')).toEqual([]);
+    const oneDone = sets.map((s) => (s.id === 'b' ? { ...s, completedAt: '2026-12-13T10:00:00Z' } : s));
+    expect(workingWeightFollowers(oneDone, 'a')).toEqual([]);
+  });
+});

@@ -173,10 +173,10 @@ export function SettingsScreen() {
             ))}
           </select>
         </label>
-        <button type="button" disabled={alert === 'off'} onClick={() => testRestAudio(10)} className="mt-2 min-h-tap rounded-card border border-line px-4 text-sm text-fg disabled:opacity-50">
-          Test: bell in 10 seconds
+        <button type="button" disabled={alert === 'off'} onClick={() => testRestAudio(3)} className="mt-2 min-h-tap rounded-card border border-line px-4 text-sm text-fg disabled:opacity-50">
+          Test: bell in 3 seconds
         </button>
-        <p className="mt-2 text-xs text-muted">A boxing bell rings when every rest ends while Forge is open. With the screen locked, iPhone silences "Sound" mode; "Loud" keeps ringing when locked but pauses your music during rests. For alerts with Forge closed or the phone locked, turn on lock-screen alerts below.</p>
+        <p className="mt-2 text-xs text-muted">With Forge on screen, a bell rings once when the rest ends; your music dips for a moment and keeps playing. Nothing plays during the rest or when you open the app. With the phone locked or another app open, a web app cannot play sound, so turn on lock-screen alerts below: the iPhone notification sound plays over your music without stopping it. The ring/silent switch mutes both.</p>
       </section>
 
       <section className="rounded-card border border-line bg-surface px-4 py-3" aria-label="Lock-screen rest alerts">

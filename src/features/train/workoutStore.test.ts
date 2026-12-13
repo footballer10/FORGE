@@ -41,6 +41,25 @@ describe('workout store', () => {
     expect(full?.exercises[0]?.sets).toHaveLength(1); // unticked set dropped
   });
 
+  it('typing the first working weight before any set is done changes every working set', async () => {
+    const bench = await exerciseRepo.create({ ...base, name: 'Bench' });
+    await useWorkout.getState().start();
+    await useWorkout.getState().addExercise(bench.id);
+    const weId = useWorkout.getState().rows[0]!.we.id;
+    await useWorkout.getState().addSet(weId);
+    await useWorkout.getState().addSet(weId);
+    const [a, b, c] = sets().map((s) => s.id);
+    await useWorkout.getState().updateSet(a!, { weight: 185, unit: 'lb' });
+    expect(sets().map((s) => s.weight)).toEqual([185, 185, 185]);
+    // After a working set is done, sets are edited one at a time.
+    await useWorkout.getState().updateSet(a!, { reps: 5 });
+    await useWorkout.getState().toggleComplete(a!);
+    await useWorkout.getState().updateSet(b!, { weight: 190, unit: 'lb' });
+    expect(sets().map((s) => s.weight)).toEqual([185, 190, 185]);
+    const full = await workoutRepo.getFull(useWorkout.getState().workout!.id);
+    expect(full?.exercises[0]?.sets.find((s) => s.id === c)?.weight).toBe(185); // persisted
+  });
+
   it('starts a conditioning session with that kind', async () => {
     await useWorkout.getState().start('conditioning');
     expect(useWorkout.getState().workout).toMatchObject({ kind: 'conditioning', name: 'Conditioning' });
@@ -385,6 +404,19 @@ describe('workout store', () => {
 });
 
 describe('start from routine', () => {
+  it('uses numbers adjusted on Home once, then clears them; the routine is unchanged', async () => {
+    const { routineRepo } = await import('../../db/repositories');
+    const bench = await exerciseRepo.create({ ...base, name: 'Bench' });
+    const r = await routineRepo.create({ name: 'Push', exercises: [{ exerciseId: bench.id, order: 0, targets: [{ type: 'working', reps: 5, weight: 135, unit: 'lb' }, { type: 'working', reps: 5, weight: 135, unit: 'lb' }] }] });
+    await workoutRepo.setNextAdjustment({ key: `routine:${r.id}`, sets: { [`0:${bench.id}`]: [{ weight: 145, unit: 'lb' }, { weight: 145, unit: 'lb', reps: 3 }] } });
+    const preview = await workoutRepo.planDrafts(r.exercises, 'lb', `routine:${r.id}`);
+    expect(preview[0]!.drafts.map((d) => [d.weight, d.reps])).toEqual([[145, 5], [145, 3]]);
+    await useWorkout.getState().startFromRoutine(r.id);
+    expect(sets().map((s) => [s.weight, s.reps])).toEqual([[145, 5], [145, 3]]);
+    expect(await workoutRepo.nextAdjustment()).toBeUndefined();
+    expect((await routineRepo.get(r.id))!.exercises[0]!.targets[0]!.weight).toBe(135);
+  });
+
   it('builds sets from targets, fills weight from history, applies rest override', async () => {
     const { routineRepo } = await import('../../db/repositories');
     const bench = await exerciseRepo.create({ ...base, name: 'Bench' });
