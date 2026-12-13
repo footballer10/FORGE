@@ -1,10 +1,23 @@
 import { applySuggestion, draftsFromTargets } from '../../domain/routine';
-import { summarizeSets, type PreviewLine } from '../../domain/nextUp';
+import { adjustExerciseKey, adjustKey, applyAdjust, summarizeSets, type NextAdjustment, type PreviewLine } from '../../domain/nextUp';
 import { suggestProgression } from '../../domain/progression';
 import type { ID, RoutineExercise, SetEntry, Workout, WorkoutExercise, WeightUnit } from '../../domain/types';
 import { db } from '../schema';
 import { createRepo, nowIso, type NewEntity } from './base';
 import { undoRepo } from './undo';
+import type { LoadModel } from '../../domain/types';
+import type { SetDraft } from '../../domain/logging';
+
+const NEXT_ADJUST_KEY = 'nextAdjustment';
+
+export interface PlanDraft {
+  /** `adjustExerciseKey` of the routine exercise. */
+  slot: string;
+  exerciseId: ID;
+  name: string;
+  loadModel: LoadModel;
+  drafts: (SetDraft & { unit: WeightUnit })[];
+}
 
 export interface FullWorkout {
   workout: Workout;
@@ -84,6 +97,9 @@ export const workoutRepo = {
       ...(plan.routineId ? { routineId: plan.routineId } : {}),
       ...(plan.plannedSessionId ? { plannedSessionId: plan.plannedSessionId } : {}),
     });
+    const key = adjustKey(plan);
+    const stored = await workoutRepo.nextAdjustment();
+    const adj = key && stored?.key === key ? stored : undefined;
     const ordered = [...plan.exercises].sort((a, b) => a.order - b.order);
     for (const re of ordered) {
       const ex = await db.exercises.get(re.exerciseId);
@@ -108,8 +124,10 @@ export const workoutRepo = {
       });
       let drafts = draftsFromTargets(re.targets, last, fallbackUnit);
       if (suggestion) drafts = applySuggestion(drafts, re.targets.length > 0 ? re.targets : [{ type: 'working' }], suggestion);
+      drafts = applyAdjust(drafts, adj?.sets[adjustExerciseKey(re)]);
       for (const draft of drafts) await workoutRepo.addSet(we.id, draft);
     }
+    if (adj) await workoutRepo.clearNextAdjustment();
     return w;
   },
 
@@ -117,8 +135,15 @@ export const workoutRepo = {
    * What `startFromPlan` would create, without writing anything: one line per exercise with the
    * sets and weights it would start with (same prefill and progression logic).
    */
-  async previewPlan(exercises: RoutineExercise[], fallbackUnit: WeightUnit): Promise<PreviewLine[]> {
-    const out: PreviewLine[] = [];
+  async previewPlan(exercises: RoutineExercise[], fallbackUnit: WeightUnit, key?: string): Promise<PreviewLine[]> {
+    return (await workoutRepo.planDrafts(exercises, fallbackUnit, key)).map((p) => ({ exerciseId: p.exerciseId, name: p.name, summary: summarizeSets(p.drafts) }));
+  },
+
+  /** The sets each exercise would start with (targets, last session, progression, then any Home adjustment for `key`). */
+  async planDrafts(exercises: RoutineExercise[], fallbackUnit: WeightUnit, key?: string): Promise<PlanDraft[]> {
+    const stored = key ? await workoutRepo.nextAdjustment() : undefined;
+    const adj = stored?.key === key ? stored : undefined;
+    const out: PlanDraft[] = [];
     for (const re of [...exercises].sort((a, b) => a.order - b.order)) {
       const ex = await db.exercises.get(re.exerciseId);
       if (!ex || ex.deletedAt) continue;
@@ -134,9 +159,20 @@ export const workoutRepo = {
         : undefined;
       let drafts = draftsFromTargets(re.targets, last, fallbackUnit);
       if (suggestion) drafts = applySuggestion(drafts, re.targets.length > 0 ? re.targets : [{ type: 'working' }], suggestion);
-      out.push({ exerciseId: ex.id, name: ex.name, summary: summarizeSets(drafts) });
+      out.push({ slot: adjustExerciseKey(re), exerciseId: ex.id, name: ex.name, loadModel: ex.loadModel, drafts: applyAdjust(drafts, adj?.sets[adjustExerciseKey(re)]) });
     }
     return out;
+  },
+
+  /** Numbers typed on Home for the next workout (one at a time; cleared when that workout starts). Device only. */
+  async nextAdjustment(): Promise<NextAdjustment | undefined> {
+    return (await db.meta.get(NEXT_ADJUST_KEY))?.value as NextAdjustment | undefined;
+  },
+  async setNextAdjustment(adj: NextAdjustment): Promise<void> {
+    await db.meta.put({ key: NEXT_ADJUST_KEY, value: adj });
+  },
+  async clearNextAdjustment(): Promise<void> {
+    await db.meta.delete(NEXT_ADJUST_KEY);
   },
 
   startFromRoutine(routine: { id: ID; name: string; exercises: RoutineExercise[] }, fallbackUnit: WeightUnit): Promise<Workout> {

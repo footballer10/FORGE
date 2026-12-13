@@ -404,6 +404,19 @@ describe('workout store', () => {
 });
 
 describe('start from routine', () => {
+  it('uses numbers adjusted on Home once, then clears them; the routine is unchanged', async () => {
+    const { routineRepo } = await import('../../db/repositories');
+    const bench = await exerciseRepo.create({ ...base, name: 'Bench' });
+    const r = await routineRepo.create({ name: 'Push', exercises: [{ exerciseId: bench.id, order: 0, targets: [{ type: 'working', reps: 5, weight: 135, unit: 'lb' }, { type: 'working', reps: 5, weight: 135, unit: 'lb' }] }] });
+    await workoutRepo.setNextAdjustment({ key: `routine:${r.id}`, sets: { [`0:${bench.id}`]: [{ weight: 145, unit: 'lb' }, { weight: 145, unit: 'lb', reps: 3 }] } });
+    const preview = await workoutRepo.planDrafts(r.exercises, 'lb', `routine:${r.id}`);
+    expect(preview[0]!.drafts.map((d) => [d.weight, d.reps])).toEqual([[145, 5], [145, 3]]);
+    await useWorkout.getState().startFromRoutine(r.id);
+    expect(sets().map((s) => [s.weight, s.reps])).toEqual([[145, 5], [145, 3]]);
+    expect(await workoutRepo.nextAdjustment()).toBeUndefined();
+    expect((await routineRepo.get(r.id))!.exercises[0]!.targets[0]!.weight).toBe(135);
+  });
+
   it('builds sets from targets, fills weight from history, applies rest override', async () => {
     const { routineRepo } = await import('../../db/repositories');
     const bench = await exerciseRepo.create({ ...base, name: 'Bench' });

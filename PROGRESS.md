@@ -2,13 +2,17 @@
 
 Status legend: `[x]` done · `[ ]` todo
 
-## Current (2026-11-26)
+## Current (2026-12-13)
 - **State:** every milestone the user wants is done and tested; the Worker is redeployed. Dropped at the user's request: 15d (food search API and barcodes), 15e (other academies), 19b (brand foods), the ideas backlog.
 - **Done this session:** rep PRs count for every rep count at or below the set (no pop-up, warm-ups excluded); plateau looks at the last 4 weeks only; yards for conditioning distances; editors use the profile weight unit; editor drafts survive tab switches; Trash restore relinks planned sessions; proposal diffs match sessions by name; plate line under barbell weights (Settings toggle); quick strip on the next set (same as last, −/+ increment); daily readiness check-in with trends, coach summary and `get_readiness`; year in review; weekly email from the Worker.
 - **User steps:** to get the weekly email and `get_readiness`, `git pull`, set `RESEND_API_KEY` and `EMAIL_TO` (docs/connector.md, "Weekly email"), then `npx wrangler deploy` in `worker/`. `/api/health` should list `readiness` and `weekly`.
+- **Done 2026-12-13:** rest bell rebuilt (one ducking ding when a rest ends; nothing plays during rests or on opening the app; never pauses music); typing the first working weight before any working set is done sets every working set; Adjust on the Home "Next up" card changes the next workout's weights and reps without starting it.
 - **Next:** nothing scheduled. Ask the user. The only open idea is a native Apple Watch app (16b).
 
 ## Decisions (defaults chosen; change by asking)
+- Rest bell (2026-12-13): the old long silent audio file is gone (it took over iOS audio and paused music on open). Now: Web Audio, decoded on the first tap, context suspended between rings; one bell when a rest ends with Forge on screen, audio session `transient` (other audio ducks, keeps playing). Locked phone or another app: only the lock-screen push alert can sound (system notification sound, plays over music). Settings has Off / Ding.
+- Working weight follows the first set: typing the weight of the first working set while no working set is done copies it to the other working, AMRAP and failure sets (not drop sets or warm-ups). After any working set is done, sets are edited one at a time.
+- Adjust next workout: numbers typed on Home are a one-time overlay (meta `nextAdjustment`, keyed by planned session or routine, per exercise slot `order:exerciseId`, per set index). Applied when that workout starts from anywhere, then cleared. The routine or program is not changed. Device only (not synced).
 - Unit display (14): sets are never rewritten by a units change; every screen converts for display with `inUnit`, and editing a weight saves it in the profile unit. Analytics already convert. The routine/program target editors still show targets in their own unit label (lb), see Known issues.
 - Library reclassification (14): `LIBRARY_VERSION` 2 re-applies pattern and load model only to untouched library exercises (never edited, never deleted). Anything the user edited keeps their values. Further mapper changes need another version bump.
 - Reorder: drag-to-reorder with @dnd-kit (approved 2026-11-25).
@@ -113,7 +117,8 @@ Status legend: `[x]` done · `[ ]` todo
 
 ## Known issues
 - Lock-screen alerts use the iPhone's standard notification sound (no custom bell). The Worker holds one push subscription (the last phone to turn alerts on). A rest that ends while Forge is open may flash a notification briefly.
-- The in-app bell cannot ring with the phone locked in "Sound" mode (iOS silences it); "Loud" mode can but pauses music. Lock-screen alerts cover this.
+- The in-app bell only rings with Forge on screen; with the phone locked or in another app, turn on lock-screen alerts. The ring/silent switch mutes the bell. Not yet tried on the iPhone.
+- An adjustment for the next workout is dropped if the next-up session changes (for example another program becomes active); it is kept on this device only.
 - Food list: about 7,000 USDA foods with USDA wording; no brands or barcodes. Search has no popularity signal, so type more words ("white rice cooked"). Volume units exist only where USDA gives a cup/tbsp/tsp/fl oz weight. Logged entries cannot be edited (delete and re-add).
 - Per-set rest is matched by position, so inserting or removing sets mid-workout can shift which rest applies.
 - Planned sessions link only when the workout was started from the session; a freehand workout is never matched to a plan.

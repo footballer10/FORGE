@@ -61,3 +61,41 @@ export function summarizeSets(sets: readonly { type: string; weight?: number; re
   if (heaviest <= 0) return count;
   return `${count} @ ${weights.size === 1 ? '' : 'up to '}${Math.round(heaviest * 100) / 100} ${work[0]?.unit ?? ''}`.trim();
 }
+
+/** One set's numbers typed on Home before the workout starts. */
+export interface SetAdjust {
+  weight?: number;
+  unit?: 'lb' | 'kg';
+  reps?: number;
+}
+
+/**
+ * Changes for the next workout, made without starting it. Used once: applied when that routine or
+ * planned session is next started, then cleared. The routine or program itself is not changed.
+ */
+export interface NextAdjustment {
+  /** `program:<plannedSessionId>` or `routine:<routineId>`. */
+  key: string;
+  /** Per exercise slot (`adjustExerciseKey`), per set index. */
+  sets: Record<ID, (SetAdjust | null)[]>;
+}
+
+/** Routine exercises have no id: a slot is its order plus exercise. */
+export const adjustExerciseKey = (re: Pick<RoutineExercise, 'order' | 'exerciseId'>): string => `${re.order}:${re.exerciseId}`;
+
+export const adjustKey = (plan: { plannedSessionId?: ID; routineId?: ID }): string | undefined =>
+  plan.plannedSessionId ? `program:${plan.plannedSessionId}` : plan.routineId ? `routine:${plan.routineId}` : undefined;
+
+/** Drafts with the typed numbers laid over them (by set index). Untouched sets stay as planned. */
+export function applyAdjust<D extends { weight?: number; unit: 'lb' | 'kg'; reps?: number }>(drafts: D[], adj: readonly (SetAdjust | null)[] | undefined): D[] {
+  if (!adj) return drafts;
+  return drafts.map((d, i) => {
+    const a = adj[i];
+    if (!a) return d;
+    return {
+      ...d,
+      ...(a.weight !== undefined ? { weight: a.weight, unit: a.unit ?? d.unit } : {}),
+      ...(a.reps !== undefined ? { reps: a.reps } : {}),
+    };
+  });
+}

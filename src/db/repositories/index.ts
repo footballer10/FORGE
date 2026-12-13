@@ -8,7 +8,7 @@ import { inferTraits, type InferredTraits } from '../../domain/exerciseInference
 import type { Exercise, MovementPattern, Muscle, Program } from '../../domain/types';
 import { createRepo, newId, nowIso, type NewEntity } from './base';
 
-export { workoutRepo, type FullWorkout } from './workouts';
+export { workoutRepo, type FullWorkout, type PlanDraft } from './workouts';
 export { profileRepo, defaultProfile } from './profile';
 export { nutritionRepo, type FoodInput, type NutritionData, type SavedFoodInput } from './nutrition';
 export { importer } from './importer';
