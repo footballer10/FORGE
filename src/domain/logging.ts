@@ -84,3 +84,19 @@ export function durationMinutes(startedAt: string, endedAt: string): number {
 export function suggestionTarget<T extends Pick<SetEntry, 'type' | 'completedAt'>>(sets: readonly T[]): T | undefined {
   return sets.find((s) => s.type !== 'warmup' && !s.completedAt);
 }
+
+/** Set types that share the working weight (drop sets are meant to be lighter, warm-ups ramp up). */
+const FOLLOWS_WORK_WEIGHT: readonly SetType[] = ['working', 'amrap', 'failure'];
+
+/**
+ * Typing the weight of the FIRST working set before any working set is done changes the working weight:
+ * the other unfinished working sets of that exercise take it too. Returns the ids to update (not the edited set).
+ * Once any working set is done, each set is edited on its own.
+ */
+export function workingWeightFollowers(sets: readonly Pick<SetEntry, 'id' | 'type' | 'completedAt'>[], editedId: string): string[] {
+  const work = sets.filter((s) => s.type !== 'warmup');
+  const first = work[0];
+  if (!first || first.id !== editedId || !FOLLOWS_WORK_WEIGHT.includes(first.type)) return [];
+  if (work.some((s) => s.completedAt)) return [];
+  return work.filter((s) => s.id !== editedId && FOLLOWS_WORK_WEIGHT.includes(s.type)).map((s) => s.id);
+}

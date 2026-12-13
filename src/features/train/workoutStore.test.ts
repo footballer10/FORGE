@@ -41,6 +41,25 @@ describe('workout store', () => {
     expect(full?.exercises[0]?.sets).toHaveLength(1); // unticked set dropped
   });
 
+  it('typing the first working weight before any set is done changes every working set', async () => {
+    const bench = await exerciseRepo.create({ ...base, name: 'Bench' });
+    await useWorkout.getState().start();
+    await useWorkout.getState().addExercise(bench.id);
+    const weId = useWorkout.getState().rows[0]!.we.id;
+    await useWorkout.getState().addSet(weId);
+    await useWorkout.getState().addSet(weId);
+    const [a, b, c] = sets().map((s) => s.id);
+    await useWorkout.getState().updateSet(a!, { weight: 185, unit: 'lb' });
+    expect(sets().map((s) => s.weight)).toEqual([185, 185, 185]);
+    // After a working set is done, sets are edited one at a time.
+    await useWorkout.getState().updateSet(a!, { reps: 5 });
+    await useWorkout.getState().toggleComplete(a!);
+    await useWorkout.getState().updateSet(b!, { weight: 190, unit: 'lb' });
+    expect(sets().map((s) => s.weight)).toEqual([185, 190, 185]);
+    const full = await workoutRepo.getFull(useWorkout.getState().workout!.id);
+    expect(full?.exercises[0]?.sets.find((s) => s.id === c)?.weight).toBe(185); // persisted
+  });
+
   it('starts a conditioning session with that kind', async () => {
     await useWorkout.getState().start('conditioning');
     expect(useWorkout.getState().workout).toMatchObject({ kind: 'conditioning', name: 'Conditioning' });

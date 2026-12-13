@@ -4,7 +4,7 @@ import { convertWeight, distanceUnitFor, type DistanceUnit } from '../../domain/
 import { autoWarmupWeights, buildWarmups, warmupKitFor } from '../../domain/warmup';
 import type { ConditioningExerciseName, ConditioningPreset } from '../../domain/conditioningPresets';
 import { triageOpenWorkouts } from '../../domain/openWorkouts';
-import { canComplete, prefillDrafts, suggestionTarget } from '../../domain/logging';
+import { canComplete, prefillDrafts, suggestionTarget, workingWeightFollowers } from '../../domain/logging';
 import { moveItem } from '../../domain/order';
 import { restAfterExercise, toggleSupersetLink } from '../../domain/superset';
 import { adjustRest, isStale, restEndsAt, restSecondsFor } from '../../domain/restTimer';
@@ -277,6 +277,14 @@ export const useWorkout = create<State>((set, get) => {
         return;
       }
       const firstWork = found.row.sets.find((s) => s.type !== 'warmup');
+      // First working weight typed before any working set is done = new working weight for the exercise.
+      if (patch.weight !== undefined && patch.type === undefined) {
+        for (const id of workingWeightFollowers(found.row.sets, setId)) {
+          const follow = { weight: patch.weight, unit: patch.unit ?? found.set.unit };
+          patchLocal(id, follow);
+          await workoutRepo.updateSet(id, follow);
+        }
+      }
       if (patch.type !== undefined || (patch.weight !== undefined && firstWork?.id === setId)) await get().autoFillWarmups(found.row.we.id);
     },
 
